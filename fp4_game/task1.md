@@ -35,7 +35,7 @@ B A B A B A B A
 ```cs
 class Game
 {
-    public static Board InitializeBoardFromStr(String [] s)
+    public static Board InitializeGameFromStr(String [] s)
     {
         /* 
         предусловие -- все строки длины 8, длина масива = 8 
@@ -43,7 +43,7 @@ class Game
         */
     }
 
-    public static Board InitializeBoard()
+    public static Board InitializeGame()
     {
         /* 
         1. чтение initial_boards.txt -- формируем массив массивов строк boards_str_arr длины N по количеству досок
