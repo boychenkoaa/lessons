@@ -1,7 +1,4 @@
-﻿/*
-тут пока помойка, потом разберу
-*/
-namespace TilesGame
+﻿namespace TilesGame
 {
     public struct Element
     {
