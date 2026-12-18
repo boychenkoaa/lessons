@@ -1,5 +1,9 @@
-﻿namespace TilesGame
+﻿using BS = TilesGame.BoardState;
+
+namespace TilesGame
 {
+
+
     public struct Element
     {
         public const char EMPTY = '0';
@@ -280,17 +284,21 @@
             );
         }
 
+        // функция - композиция.
+        public static Func<BS, BS> ProcessCascadePipeline()
+        {
+            return state => state.Board
+                .Pipe(FindMatches)
+                .Pipe(matches => matches.Count == 0 ? state :
+                    state.Pipe(s => RemoveMatches(s, matches))
+                        .Pipe(FillEmptySpaces)
+                        .Pipe(ProcessCascade));
+            }
+
         // Каскад
         public static BoardState ProcessCascade(BoardState state)
         {
-            var matches = FindMatches(state.Board);
-
-            return matches.Count == 0
-                ? state
-                : state
-                    .Pipe(s => RemoveMatches(s, matches))
-                    .Pipe(FillEmptySpaces)
-                    .Pipe(ProcessCascade);
+            return state.Pipe(ProcessCascadePipeline()); // ужас)
         }
     }
 }
