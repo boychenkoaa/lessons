@@ -20,18 +20,6 @@
         }
     }
 
-    public struct BoardState
-    {
-        public readonly Board Board;
-        public readonly int Score;
-
-        public BoardState(Board board, int score)
-        {
-            Board = board;
-            Score = score;
-        }
-    }
-
     public enum MatchDirection { Horizontal, Vertical }
 
     public struct Match
@@ -52,9 +40,6 @@
 
     public static partial class Game
     {
-        static Random r = new Random();
-        static char[] symbols = { 'A', 'B', 'C', 'D', 'E', 'F' };
-
         public static void Draw(Board board)
         {
             Console.WriteLine("  0 1 2 3 4 5 6 7");
@@ -164,26 +149,41 @@
                 matches.Add(new Match(direction, row, col, length));
             }
         }
+    }
+
+    public struct BoardState
+    {
+        private static readonly Random r = new Random();
+        private static readonly char[] symbols = { 'A', 'B', 'C', 'D', 'E', 'F' };
+
+        public readonly Board Board;
+        public readonly int Score;
+
+        public BoardState(Board board, int score)
+        {
+            Board = board;
+            Score = score;
+        }
 
         // Удаление комбинаций
-        public static BoardState RemoveMatches(BoardState currentState, List<Match> matches)
+        public BoardState RemoveMatches(List<Match> matches)
         {
             if (matches == null || matches.Count == 0)
-                return currentState;
+                return this;
 
             // Шаг 1: Помечаем ячейки для удаления
-            Element[,] markedCells = MarkCellsForRemoval(currentState.Board, matches);
+            Element[,] markedCells = MarkCellsForRemoval(Board, matches);
 
             // Шаг 2: Применяем гравитацию
-            Element[,] gravityAppliedCells = ApplyGravity(markedCells, currentState.Board.size);
+            Element[,] gravityAppliedCells = ApplyGravity(markedCells, Board.size);
 
             // Шаг 3: Подсчитываем очки
             int removedCount = matches.Sum(m => m.Length);
-            int newScore = currentState.Score + CalculateScore(removedCount);
+            int newScore = Score + CalculateScore(removedCount);
 
             // Возвращаем НОВОЕ состояние
             return new BoardState(
-                new Board { size = currentState.Board.size, cells = gravityAppliedCells },
+                new Board { size = Board.size, cells = gravityAppliedCells },
                 newScore
             );
         }
@@ -241,16 +241,16 @@
         }
 
         // Релаксация поля
-        public static BoardState FillEmptySpaces(BoardState currentState)
+        public BoardState FillEmptySpaces()
         {
-            if (currentState.Board.cells == null)
-                return currentState;
+            if (Board.cells == null)
+                return this;
 
-            Element[,] newCells = (Element[,])currentState.Board.cells.Clone();
+            Element[,] newCells = (Element[,])Board.cells.Clone();
 
-            for (int row = 0; row < currentState.Board.size; row++)
+            for (int row = 0; row < Board.size; row++)
             {
-                for (int col = 0; col < currentState.Board.size; col++)
+                for (int col = 0; col < Board.size; col++)
                 {
                     if (newCells[row, col].Symbol == Element.EMPTY)
                     {
@@ -263,20 +263,24 @@
             }
 
             return new BoardState(
-                new Board { size = currentState.Board.size, cells = newCells },
-                currentState.Score
+                new Board { size = Board.size, cells = newCells },
+                Score
             );
         }
 
         // Каскад
-        // и правда красиво
-        public static BoardState ProcessCascade(BoardState bs)
+        // теперь в пайп-стиле
+        // но для этого пришлось сделать чистые функции методами BoardState
+        // по другому не придумал, как это возможно
+        public BoardState ProcessCascade()
         {
-            var matches = FindMatches(bs.Board);
+            var matches = Game.FindMatches(Board);
 
             return matches.Count == 0
-                ? bs
-                : ProcessCascade(FillEmptySpaces(RemoveMatches(bs, matches)));
+                ? this
+                : RemoveMatches(matches)
+                    .FillEmptySpaces()
+                    .ProcessCascade();
         }
     }
 }
