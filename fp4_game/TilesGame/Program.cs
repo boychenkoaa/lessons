@@ -38,8 +38,34 @@
         }
     }
 
+    public struct BoardState
+    {
+        public readonly Board Board;
+        public readonly int Score;
+
+        public BoardState(Board board, int score)
+        {
+            Board = board;
+            Score = score;
+        }
+    }
+
     public static partial class Game
     {
+        private static readonly Random r = new Random();
+        private static readonly char[] symbols = { 'A', 'B', 'C', 'D', 'E', 'F' };
+
+        public static TOut Pipe<TIn, TOut>(this TIn input, Func<TIn, TOut> func)
+        {
+            return func(input);
+        }
+
+        public static BoardState InitializeGame(int boardSize = 8)
+        {
+            return new BoardState(new Board(boardSize), 0)
+                .Pipe(FillEmptySpaces)
+                .Pipe(ProcessCascade);
+        }
         public static void Draw(Board board)
         {
             Console.WriteLine("  0 1 2 3 4 5 6 7");
@@ -149,41 +175,26 @@
                 matches.Add(new Match(direction, row, col, length));
             }
         }
-    }
-
-    public struct BoardState
-    {
-        private static readonly Random r = new Random();
-        private static readonly char[] symbols = { 'A', 'B', 'C', 'D', 'E', 'F' };
-
-        public readonly Board Board;
-        public readonly int Score;
-
-        public BoardState(Board board, int score)
-        {
-            Board = board;
-            Score = score;
-        }
 
         // Удаление комбинаций
-        public BoardState RemoveMatches(List<Match> matches)
+        public static BoardState RemoveMatches(BoardState state, List<Match> matches)
         {
             if (matches == null || matches.Count == 0)
-                return this;
+                return state;
 
             // Шаг 1: Помечаем ячейки для удаления
-            Element[,] markedCells = MarkCellsForRemoval(Board, matches);
+            Element[,] markedCells = MarkCellsForRemoval(state.Board, matches);
 
             // Шаг 2: Применяем гравитацию
-            Element[,] gravityAppliedCells = ApplyGravity(markedCells, Board.size);
+            Element[,] gravityAppliedCells = ApplyGravity(markedCells, state.Board.size);
 
             // Шаг 3: Подсчитываем очки
             int removedCount = matches.Sum(m => m.Length);
-            int newScore = Score + CalculateScore(removedCount);
+            int newScore = state.Score + CalculateScore(removedCount);
 
             // Возвращаем НОВОЕ состояние
             return new BoardState(
-                new Board { size = Board.size, cells = gravityAppliedCells },
+                new Board { size = state.Board.size, cells = gravityAppliedCells },
                 newScore
             );
         }
@@ -241,16 +252,17 @@
         }
 
         // Релаксация поля
-        public BoardState FillEmptySpaces()
+        public static BoardState FillEmptySpaces(BoardState state)
         {
-            if (Board.cells == null)
-                return this;
+            var board = state.Board;
+            if (board.cells == null)
+                return state;
 
-            Element[,] newCells = (Element[,])Board.cells.Clone();
+            Element[,] newCells = (Element[,])board.cells.Clone();
 
-            for (int row = 0; row < Board.size; row++)
+            for (int row = 0; row < board.size; row++)
             {
-                for (int col = 0; col < Board.size; col++)
+                for (int col = 0; col < board.size; col++)
                 {
                     if (newCells[row, col].Symbol == Element.EMPTY)
                     {
@@ -263,24 +275,22 @@
             }
 
             return new BoardState(
-                new Board { size = Board.size, cells = newCells },
-                Score
+                new Board { size = board.size, cells = newCells },
+                state.Score
             );
         }
 
         // Каскад
-        // теперь в пайп-стиле
-        // но для этого пришлось сделать чистые функции методами BoardState
-        // по другому не придумал, как это возможно
-        public BoardState ProcessCascade()
+        public static BoardState ProcessCascade(BoardState state)
         {
-            var matches = Game.FindMatches(Board);
+            var matches = FindMatches(state.Board);
 
             return matches.Count == 0
-                ? this
-                : RemoveMatches(matches)
-                    .FillEmptySpaces()
-                    .ProcessCascade();
+                ? state
+                : state
+                    .Pipe(s => RemoveMatches(s, matches))
+                    .Pipe(FillEmptySpaces)
+                    .Pipe(ProcessCascade);
         }
     }
 }
